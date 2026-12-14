@@ -214,7 +214,7 @@ async function connect() {
   try {
     stopDemo();
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'Ai-Thinker' }, { services: [SERVICES[0]] }, { services: [SERVICES[1]] }],
+      acceptAllDevices: true,
       optionalServices: SERVICES
     });
     device.addEventListener('gattserverdisconnected', onDisconnect);
@@ -224,7 +224,17 @@ async function connect() {
     for (const s of SERVICES) {
       try { ch = await (await server.getPrimaryService(s)).getCharacteristic(NOTIFY_CHAR); break; } catch (e) {}
     }
-    if (!ch) throw new Error('Notify characteristic not found');
+    if (!ch) {
+      // Fallback: search every service the browser lets us see
+      let found = [];
+      try {
+        for (const s of await server.getPrimaryServices()) {
+          found.push(s.uuid);
+          try { ch = await s.getCharacteristic(NOTIFY_CHAR); break; } catch (e) {}
+        }
+      } catch (e) {}
+      if (!ch) throw new Error('Notify characteristic not found. Services: ' + (found.join(', ') || 'none visible'));
+    }
     ch.addEventListener('characteristicvaluechanged', e => {
       rxBuf += dec.decode(e.target.value);
       let i;
