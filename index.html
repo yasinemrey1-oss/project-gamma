@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Project Gamma</title>
+<style>
+  :root {
+    --copper: #a9754d;
+    --copper-hi: #d39a6a;
+    --neon: #00f0ff;
+    --dim: #3a3a3a;
+    --text: #e9e9e9;
+    --muted: #7d7d7d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text);
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+
+  header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  header .side { flex: 1; display: flex; align-items: center; }
+  header .side.right { justify-content: flex-end; }
+  #logo { height: clamp(44px, 11vmin, 96px); filter: drop-shadow(0 0 10px rgba(169,117,77,.35)); }
+
+  .link { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #551111; box-shadow: 0 0 6px #551111; }
+  .dot.live { background: #22ff88; box-shadow: 0 0 8px #22ff88; }
+  .dot.stale { background: #ffb020; box-shadow: 0 0 8px #ffb020; }
+
+  .btn { background: #0d0d0d; color: var(--copper-hi); border: 1px solid #3a2a1e; border-radius: 10px;
+    padding: 8px 14px; font-size: 12px; letter-spacing: .14em; font-weight: 600; cursor: pointer; }
+  .btn:active { transform: scale(.97); }
+
+  main { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
+    gap: clamp(10px, 5vw, 70px); min-height: 0; }
+  .gauge { width: min(44vw, calc(100vh - 230px)); max-width: 420px; aspect-ratio: 1; position: relative; }
+  .gauge svg { width: 100%; height: 100%; overflow: visible; }
+  .needle { transition: transform .6s cubic-bezier(.3,1.4,.5,1); transform-origin: 100px 100px; }
+  .arc-val { transition: stroke-dashoffset .6s ease, stroke .6s; }
+
+  footer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  #pump { font-size: clamp(16px, 4.2vmin, 30px); font-weight: 700; letter-spacing: .28em;
+    padding: 10px 26px; border-radius: 14px; border: 2px solid var(--dim); color: var(--dim);
+    transition: all .4s; text-align: center; }
+  #pump.on { color: #c8fdff; border-color: var(--neon);
+    text-shadow: 0 0 6px var(--neon), 0 0 14px var(--neon), 0 0 28px var(--neon);
+    box-shadow: 0 0 10px var(--neon), 0 0 26px rgba(0,240,255,.45), inset 0 0 14px rgba(0,240,255,.35);
+    animation: flicker 3s infinite; }
+  #pump.off { color: #ff3b5c; border-color: #6a1424;
+    text-shadow: 0 0 6px rgba(255,59,92,.6); box-shadow: 0 0 10px rgba(255,59,92,.25); }
+  @keyframes flicker { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.75} 94%{opacity:1} 96%{opacity:.85} 97%{opacity:1} }
+
+  .maps { display: flex; gap: 12px; }
+  .map { min-width: 130px; padding: 10px 16px; border-radius: 12px; background: #0a0a0a;
+    border: 1px solid #262626; color: var(--muted); font-size: 13px; letter-spacing: .16em; font-weight: 700;
+    cursor: pointer; text-align: center; transition: all .3s; }
+  .map small { display: block; font-size: 10px; letter-spacing: .1em; font-weight: 500; margin-top: 3px; opacity: .8; }
+  .map.summer.active { color: #ffcf8a; border-color: #ff9a2e; box-shadow: 0 0 14px rgba(255,154,46,.45); }
+  .map.winter.active { color: #bfe6ff; border-color: #4fb4ff; box-shadow: 0 0 14px rgba(79,180,255,.45); }
+
+  @media (orientation: portrait) {
+    main { flex-direction: column; gap: 14px; }
+    .gauge { width: min(80vw, calc((100vh - 300px) / 2)); }
+    header .side { flex: 0 0 auto; }
+    .btn { padding: 7px 10px; font-size: 11px; }
+    .link span:last-child { display: none; }
+  }
+
+  #msg { min-height: 14px; font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="side"><div class="link"><span class="dot" id="dot"></span><span id="linkTxt">DISCONNECTED</span></div></div>
+  <img id="logo" src="logo.png" alt="Project Gamma">
+  <div class="side right"><button class="btn" id="connectBtn">CONNECT</button></div>
+</header>
+
+<main>
+  <div class="gauge" id="gIat"></div>
+  <div class="gauge" id="gOat"></div>
+</main>
+
+<footer>
+  <div id="pump">CHILLER PUMP —</div>
+  <div class="maps">
+    <button class="map summer" id="mapSummer">SUMMER<small>OUTSIDE ≥ 85 °F</small></button>
+    <button class="map winter" id="mapWinter">WINTER<small>OUTSIDE &lt; 85 °F</small></button>
+  </div>
+  <div id="msg"></div>
+</footer>
+
+<script>
+// ---------- Settings ----------
+const MAP_SPLIT_F = 85;        // OAT >= 85 °F -> Summer, below -> Winter
+const STALE_MS = 3000;         // no data for this long -> "NO DATA"
+const SERVICES = [             // ISSC transparent service (whichever the PB-03F uses)
+  '49535343-fe7d-4ae8-8fa6-9fafd205e455',
+  '55535343-fe7d-4ae8-8fa6-9fafd205e455'
+];
+const NOTIFY_CHAR = '49535343-1e4d-4bd9-ba61-23c647249616';
+
+// ---------- Gauge drawing ----------
+const START = 135, SWEEP = 270, R = 84;
+function polar(a, r) { const t = a * Math.PI / 180; return [100 + r * Math.cos(t), 100 + r * Math.sin(t)]; }
+function arcPath(a0, a1, r) {
+  const [x0, y0] = polar(a0, r), [x1, y1] = polar(a1, r);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+function makeGauge(el, cfg) {
+  const id = el.id, arcLen = 2 * Math.PI * R * SWEEP / 360;
+  let ticks = '';
+  for (let v = cfg.min; v <= cfg.max; v += cfg.minor) {
+    const a = START + SWEEP * (v - cfg.min) / (cfg.max - cfg.min);
+    const major = (v - cfg.min) % cfg.major === 0;
+    const [x0, y0] = polar(a, major ? 66 : 70), [x1, y1] = polar(a, 75);
+    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${major ? '#bbb' : '#555'}" stroke-width="${major ? 1.6 : 0.8}"/>`;
+    if (major) {
+      const [tx, ty] = polar(a, 56);
+      ticks += `<text x="${tx}" y="${ty}" fill="#8a8a8a" font-size="8" text-anchor="middle" dominant-baseline="middle">${v}</text>`;
+    }
+  }
+  el.innerHTML = `
+  <svg viewBox="0 0 200 200">
+    <defs>
+      <radialGradient id="${id}bg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#151515"/><stop offset="100%" stop-color="#030303"/>
+      </radialGradient>
+      <filter id="${id}glow" filterUnits="userSpaceOnUse" x="-20" y="-20" width="240" height="240">
+        <feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <circle cx="100" cy="100" r="97" fill="url(#${id}bg)" stroke="#2a1d14" stroke-width="2"/>
+    <circle cx="100" cy="100" r="93" fill="none" stroke="#a9754d" stroke-opacity=".35" stroke-width=".6"/>
+    <path d="${arcPath(START, START + SWEEP, R)}" fill="none" stroke="#1b1b1b" stroke-width="7" stroke-linecap="round"/>
+    <path class="arc-val" id="${id}arc" d="${arcPath(START, START + SWEEP, R)}" fill="none" stroke="#a9754d"
+          stroke-width="7" stroke-linecap="round" filter="url(#${id}glow)"
+          stroke-dasharray="${arcLen}" stroke-dashoffset="${arcLen}"/>
+    ${ticks}
+    <g class="needle" id="${id}needle" style="transform: rotate(${START}deg)">
+      <line x1="100" y1="100" x2="176" y2="100" stroke="#ff5a2a" stroke-width="2.2" stroke-linecap="round" filter="url(#${id}glow)"/>
+      <line x1="100" y1="100" x2="86" y2="100" stroke="#ff5a2a" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <circle cx="100" cy="100" r="9" fill="#111" stroke="#a9754d" stroke-width="1.5"/>
+    <text x="100" y="132" fill="#fff" font-size="26" font-weight="700" text-anchor="middle" id="${id}val">--</text>
+    <text x="100" y="146" fill="#8a8a8a" font-size="8" letter-spacing="1.5" text-anchor="middle">°F</text>
+    <text x="100" y="172" fill="#d39a6a" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle">${cfg.label}</text>
+  </svg>`;
+  return {
+    set(v) {
+      const arc = document.getElementById(id + 'arc'), nd = document.getElementById(id + 'needle'),
+            tx = document.getElementById(id + 'val');
+      if (v === null) {
+        arc.style.strokeDashoffset = arcLen; nd.style.transform = `rotate(${START}deg)`;
+        tx.textContent = '--'; tx.setAttribute('fill', '#555'); return;
+      }
+      const f = Math.max(0, Math.min(1, (v - cfg.min) / (cfg.max - cfg.min)));
+      arc.style.strokeDashoffset = arcLen * (1 - f);
+      arc.style.stroke = cfg.color(v);
+      nd.style.transform = `rotate(${START + SWEEP * f}deg)`;
+      tx.textContent = Math.round(v); tx.setAttribute('fill', '#fff');
+    }
+  };
+}
+
+const zone = (cold, hot) => v => v < cold ? '#38c8ff' : v < hot ? '#ffb020' : '#ff3b3b';
+const gIat = makeGauge(document.getElementById('gIat'), { label: 'INTAKE', min: 20, max: 180, major: 20, minor: 10, color: zone(100, 130) });
+const gOat = makeGauge(document.getElementById('gOat'), { label: 'OUTSIDE', min: 0,  max: 130, major: 10, minor: 5,  color: zone(MAP_SPLIT_F, 100) });
+
+// ---------- Screen state ----------
+const $ = id => document.getElementById(id);
+let lastRx = 0, connected = false;
+
+function render(d) {
+  gIat.set(d.iat); gOat.set(d.oat);
+  const p = $('pump');
+  p.className = d.pump === null ? '' : d.pump ? 'on' : 'off';
+  p.textContent = d.pump === null ? 'CHILLER PUMP —' : d.pump ? 'CHILLER PUMP ON' : 'CHILLER PUMP OFF';
+  $('mapSummer').classList.toggle('active', d.oat !== null && d.oat >= MAP_SPLIT_F);
+  $('mapWinter').classList.toggle('active', d.oat !== null && d.oat < MAP_SPLIT_F);
+}
+render({ iat: null, oat: null, pump: null });
+
+function setLink(state, txt) { $('dot').className = 'dot ' + state; $('linkTxt').textContent = txt; }
+
+setInterval(() => {
+  if (!connected) return;
+  if (Date.now() - lastRx > STALE_MS) { setLink('stale', 'NO DATA'); render({ iat: null, oat: null, pump: null }); }
+}, 500);
+
+// Firmware line: "IAT 98 OAT 85 ON"  ("--" = invalid)
+function parseLine(line) {
+  const m = line.match(/IAT\s+(-?\d+|--)\s+OAT\s+(-?\d+|--)\s+(ON|OFF)/i);
+  if (!m) return;
+  lastRx = Date.now(); setLink('live', 'LIVE');
+  render({ iat: m[1] === '--' ? null : +m[1], oat: m[2] === '--' ? null : +m[2], pump: m[3].toUpperCase() === 'ON' });
+}
+
+// ---------- Bluetooth ----------
+let rxBuf = '', device = null, demoTimer = null;
+const dec = new TextDecoder();
+
+async function connect() {
+  if (!navigator.bluetooth) {
+    $('msg').textContent = 'Bluetooth is not supported in this browser (iPhone: Bluefy, PC: Chrome/Edge). Demo mode started.';
+    startDemo(); return;
+  }
+  try {
+    stopDemo();
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Ai-Thinker' }, { services: [SERVICES[0]] }, { services: [SERVICES[1]] }],
+      optionalServices: SERVICES
+    });
+    device.addEventListener('gattserverdisconnected', onDisconnect);
+    setLink('stale', 'CONNECTING');
+    const server = await device.gatt.connect();
+    let ch = null;
+    for (const s of SERVICES) {
+      try { ch = await (await server.getPrimaryService(s)).getCharacteristic(NOTIFY_CHAR); break; } catch (e) {}
+    }
+    if (!ch) throw new Error('Notify characteristic not found');
+    ch.addEventListener('characteristicvaluechanged', e => {
+      rxBuf += dec.decode(e.target.value);
+      let i;
+      while ((i = rxBuf.indexOf('\n')) >= 0) { parseLine(rxBuf.slice(0, i)); rxBuf = rxBuf.slice(i + 1); }
+      if (rxBuf.length > 200) rxBuf = '';
+    });
+    await ch.startNotifications();
+    connected = true; lastRx = Date.now();
+    $('connectBtn').textContent = 'DISCONNECT'; $('msg').textContent = device.name || '';
+  } catch (e) {
+    $('msg').textContent = 'Connection error: ' + e.message;
+    setLink('', 'DISCONNECTED');
+  }
+}
+
+function onDisconnect() {
+  connected = false; setLink('', 'DISCONNECTED'); $('connectBtn').textContent = 'CONNECT';
+  render({ iat: null, oat: null, pump: null });
+}
+
+$('connectBtn').onclick = () => {
+  if (demoTimer) { stopDemo(); return; }
+  if (device && device.gatt.connected) device.gatt.disconnect(); else connect();
+};
+
+// ---------- Demo mode (to try the screen without Bluetooth) ----------
+function startDemo() {
+  let t = 0, pump = false;
+  connected = true; $('connectBtn').textContent = 'EXIT DEMO';
+  demoTimer = setInterval(() => {
+    t += 1;
+    const oat = Math.round(80 + 15 * Math.sin(t / 9));
+    const iat = Math.round(oat + 20 + 30 * Math.sin(t / 5));
+    if (iat >= 112) pump = true; else if (iat < 102) pump = false;
+    parseLine(`IAT ${iat} OAT ${oat} ${pump ? 'ON' : 'OFF'}`);
+  }, 1000);
+}
+function stopDemo() {
+  if (!demoTimer) return;
+  clearInterval(demoTimer); demoTimer = null; onDisconnect(); $('msg').textContent = '';
+}
+if (location.search.includes('demo')) startDemo();
+
+// ---------- Map buttons (v1: visual only, automatic by OAT) ----------
+['mapSummer', 'mapWinter'].forEach(id => $(id).onclick = () => {
+  $('msg').textContent = 'Manual map selection is coming in the next version. Currently set automatically by outside temperature.';
+});
+</script>
+</body>
+</html>
